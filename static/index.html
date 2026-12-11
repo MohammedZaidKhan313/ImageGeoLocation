@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GeoCLIP — Image Geolocation</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --panel-alt: #19223c;
+      --border: #283457;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #34d399;
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .brand h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-top: 4px;
+    }
+
+    .badge {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 860px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: rgba(19, 26, 46, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 14px;
+      background: var(--panel-alt);
+      min-height: 290px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, transform 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .dropzone.dragover {
+      transform: scale(1.01);
+    }
+
+    .dropzone-icon {
+      font-size: 2.3rem;
+      margin-bottom: 10px;
+    }
+
+    .dropzone-title {
+      font-weight: 600;
+      font-size: 1.02rem;
+    }
+
+    .dropzone-sub {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 6px;
+    }
+
+    .preview-img {
+      max-width: 100%;
+      max-height: 310px;
+      border-radius: 10px;
+      object-fit: contain;
+      display: none;
+    }
+
+    .dropzone.has-image .dropzone-prompt {
+      display: none;
+    }
+
+    .dropzone.has-image .preview-img {
+      display: block;
+    }
+
+    .samples-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .samples-label {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+      background: #202b4b;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #061224;
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .results-box {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .coords-main {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.01em;
+    }
+
+    .coords-dms {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    a.btn-link {
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent);
+      color: #061224;
+      padding: 8px 13px;
+      border-radius: 9px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    a.btn-link:hover {
+      background: var(--accent-hover);
+    }
+
+    a.btn-link.disabled {
+      pointer-events: none;
+      opacity: 0.45;
+    }
+
+    #map {
+      width: 100%;
+      flex: 1;
+      min-height: 360px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+    }
+
+    .status-text {
+      font-size: 0.85rem;
+      color: var(--muted);
+      min-height: 20px;
+    }
+
+    .status-text.error {
+      color: var(--danger);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>GeoCLIP — Image Geolocation</h1>
+        <p>Drop, paste, or select a street-view photo to predict its GPS coordinates.</p>
+      </div>
+      <div class="badge" id="modelBadge">
+        <span class="dot"></span>
+        <span id="modelMeta">Loading model info...</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Upload & Results -->
+      <div class="card">
+        <div class="dropzone" id="dropzone" tabindex="0">
+          <input type="file" id="fileInput" accept="image/*" hidden />
+          <div class="dropzone-prompt">
+            <div class="dropzone-icon">🌍</div>
+            <div class="dropzone-title">Drag &amp; drop an image here</div>
+            <div class="dropzone-sub">or click to browse · or paste with Ctrl/Cmd + V</div>
+          </div>
+          <img id="previewImg" class="preview-img" alt="Uploaded preview" />
+        </div>
+
+        <div class="samples-row" id="samplesRow" style="display: none;">
+          <span class="samples-label">Quick test:</span>
+        </div>
+
+        <div class="results-box">
+          <div class="meta-row">
+            <div>
+              <div class="coords-main" id="coordsDecimal">— , —</div>
+              <div class="coords-dms" id="coordsDms">Waiting for an image...</div>
+            </div>
+            <div class="status-text" id="latencyText"></div>
+          </div>
+
+          <div class="actions">
+            <a id="mapsLink" class="btn-link disabled" href="#" target="_blank" rel="noopener">
+              Open in Google Maps ↗
+            </a>
+            <button id="copyBtn" type="button" disabled>Copy Coordinates</button>
+            <button id="clearBtn" type="button" style="display: none;">Clear</button>
+          </div>
+        </div>
+
+        <div class="status-text" id="statusText"></div>
+      </div>
+
+      <!-- Right: Map -->
+      <div class="card">
+        <div id="map"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const previewImg = document.getElementById("previewImg");
+    const coordsDecimal = document.getElementById("coordsDecimal");
+    const coordsDms = document.getElementById("coordsDms");
+    const latencyText = document.getElementById("latencyText");
+    const statusText = document.getElementById("statusText");
+    const mapsLink = document.getElementById("mapsLink");
+    const copyBtn = document.getElementById("copyBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const samplesRow = document.getElementById("samplesRow");
+    const modelMeta = document.getElementById("modelMeta");
+
+    let lastCoordsStr = "";
+    let map = null;
+    let marker = null;
+
+    // Initialize Leaflet map (gracefully skip if offline without tiles/CDN)
+    if (typeof L !== "undefined") {
+      map = L.map("map", { worldCopyJump: true }).setView([25, 10], 2);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(map);
+    } else {
+      document.getElementById("map").innerHTML =
+        '<div style="padding:24px;color:#94a3b8;font-size:0.9rem;">Map preview requires internet access for OpenStreetMap tiles. Coordinate predictions still work offline.</div>';
+    }
+
+    function setStatus(msg, isError = false) {
+      statusText.textContent = msg;
+      statusText.className = isError ? "status-text error" : "status-text";
+    }
+
+    function updateResult(data) {
+      const lat = data.lat.toFixed(6);
+      const lon = data.lon.toFixed(6);
+      lastCoordsStr = `${lat}, ${lon}`;
+
+      coordsDecimal.textContent = lastCoordsStr;
+      coordsDms.textContent = `${data.dms_lat}, ${data.dms_lon}`;
+      latencyText.textContent = `${data.inference_ms} ms (${data.device})`;
+
+      mapsLink.href = data.maps_url;
+      mapsLink.classList.remove("disabled");
+      copyBtn.disabled = false;
+      clearBtn.style.display = "inline-block";
+
+      if (map) {
+        if (marker) {
+          marker.setLatLng([data.lat, data.lon]);
+        } else {
+          marker = L.marker([data.lat, data.lon]).addTo(map);
+        }
+        marker.bindPopup(`<b>Predicted Location</b><br>${lastCoordsStr}`).openPopup();
+        map.setView([data.lat, data.lon], 5, { animate: true });
+      }
+      setStatus("Prediction complete.");
+    }
+
+    async function predictFile(file) {
+      if (!file || !file.type.startsWith("image/")) {
+        setStatus("Please drop a valid image file.", true);
+        return;
+      }
+
+      const objectUrl = URL.createObjectURL(file);
+      previewImg.src = objectUrl;
+      dropzone.classList.add("has-image");
+      setStatus(`Predicting location for ${file.name || "image"}...`);
+
+      try {
+        const res = await fetch("/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Prediction failed");
+        updateResult(data);
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    }
+
+    async function predictSample(sampleName) {
+      previewImg.src = `/samples/${encodeURIComponent(sampleName)}`;
+      dropzone.classList.add("has-image");
+      setStatus(`Running sample: ${sampleName}...`);
+
+      try {
+        const res = await fetch("/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sample: sampleName })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Prediction failed");
+        updateResult(data);
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    }
+
+    // Drag & Drop handlers
+    ["dragenter", "dragover"].forEach(evt => {
+      dropzone.addEventListener(evt, e => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach(evt => {
+      dropzone.addEventListener(evt, e => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", e => {
+      const file = e.dataTransfer.files[0];
+      if (file) predictFile(file);
+    });
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files[0]) predictFile(fileInput.files[0]);
+    });
+
+    // Clipboard paste support
+    window.addEventListener("paste", e => {
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type.startsWith("image/")) {
+          const file = item.getAsFile();
+          if (file) predictFile(file);
+          break;
+        }
+      }
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      if (!lastCoordsStr) return;
+      await navigator.clipboard.writeText(lastCoordsStr);
+      const prev = copyBtn.textContent;
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => { copyBtn.textContent = prev; }, 1200);
+    });
+
+    clearBtn.addEventListener("click", () => {
+      previewImg.src = "";
+      dropzone.classList.remove("has-image");
+      fileInput.value = "";
+      coordsDecimal.textContent = "— , —";
+      coordsDms.textContent = "Waiting for an image...";
+      latencyText.textContent = "";
+      mapsLink.classList.add("disabled");
+      mapsLink.href = "#";
+      copyBtn.disabled = true;
+      clearBtn.style.display = "none";
+      setStatus("");
+    });
+
+    // Load model info & sample buttons
+    fetch("/api/info")
+      .then(r => r.json())
+      .then(info => {
+        const med = info.val_median_km != null ? ` · Val median ${info.val_median_km} km` : "";
+        modelMeta.textContent = `Epoch ${info.epoch ?? "?"}${med} · ${info.device}`;
+        if (info.samples && info.samples.length > 0) {
+          samplesRow.style.display = "flex";
+          info.samples.forEach(name => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = name;
+            btn.addEventListener("click", () => predictSample(name));
+            samplesRow.appendChild(btn);
+          });
+        }
+      })
+      .catch(() => {
+        modelMeta.textContent = "Model ready";
+      });
+  </script>
+</body>
+</html>

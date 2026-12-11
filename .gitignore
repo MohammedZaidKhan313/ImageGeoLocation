@@ -1,0 +1,21 @@
+# Python & Virtual Environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+
+# Large model weights, embeddings, logs, and local datasets (exceed GitHub 100MB limit)
+outputs/checkpoints/*.pt
+outputs/logs/
+v2/outputs/
+data/
+*.tfevents.*
+
+# College report template (kept locally only)
+BE Project Report Template/
