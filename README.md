@@ -56,8 +56,9 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 3. Add a trained checkpoint
-Place your checkpoint at `outputs/checkpoints/best_model.pt` *(checkpoints are excluded from git due to GitHub's 100 MB file limit)*.
+### 3. Model weights (included)
+Lightweight trained regression-head weights (`weights/best_model_head.pt`, ~2 MB) are **included in this repository** and load automatically—on first run, the frozen `openai/clip-vit-base-patch32` backbone is fetched from Hugging Face Hub.
+*(If you have the full standalone 583 MB checkpoint, place it at `outputs/checkpoints/best_model.pt` for completely offline loading.)*
 
 ### 4. Launch the Drag-and-Drop Web App
 ```bash
@@ -108,6 +109,7 @@ ImageGeoLocation/
 ├── train.py / resume_train.py    # Training & checkpoint-resume scripts
 ├── create_coords_csv.py          # Country-centroid CSV generator for local datasets
 ├── config.py                     # Portable paths & CUDA/MPS/CPU device selection
+├── weights/best_model_head.pt    # Trained regression head weights (epoch 25, ~2 MB)
 ├── v2/                           # StreetCLIP + Contrastive GeoCLIP pipeline & Dockerfile
 ├── docs/SURVEY_PAPER.md          # Methodology & experimental notes
 ├── PROGRESS.md                   # Training progress log

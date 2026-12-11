@@ -27,13 +27,35 @@ def get_inference_transform():
     ])
 
 
+def resolve_default_checkpoint():
+    """Prefer full local checkpoint if present, otherwise use lightweight GitHub head weights."""
+    full_ckpt = os.path.join(config.CHECKPOINT_DIR, 'best_model.pt')
+    if os.path.isfile(full_ckpt):
+        return full_ckpt
+    head_ckpt = os.path.join(config.BASE_DIR, 'weights', 'best_model_head.pt')
+    if os.path.isfile(head_ckpt):
+        return head_ckpt
+    return full_ckpt
+
+
 def load_model(checkpoint_path, device):
-    """Load GeoCLIP model from checkpoint."""
+    """Load GeoCLIP model from full or head-only checkpoint."""
     checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
     state_dict = checkpoint['model_state_dict']
     has_clip_weights = any(k.startswith('clip.') for k in state_dict)
-    net = model.GeoCLIP(load_pretrained_backbone=not has_clip_weights).to(device)
-    net.load_state_dict(state_dict)
+    net = model.GeoCLIP(
+        model_name=checkpoint.get('model_name', config.MODEL_NAME),
+        hidden_dim=checkpoint.get('hidden_dim', config.HIDDEN_DIM),
+        dropout=checkpoint.get('dropout', config.DROPOUT),
+        load_pretrained_backbone=not has_clip_weights,
+    ).to(device)
+    if has_clip_weights:
+        net.load_state_dict(state_dict)
+    else:
+        missing, unexpected = net.load_state_dict(state_dict, strict=False)
+        missing_head = [k for k in missing if not k.startswith('clip.')]
+        if missing_head or unexpected:
+            raise RuntimeError(f"Checkpoint mismatch: missing={missing_head}, unexpected={unexpected}")
     net.eval()
     print(f"Loaded model from epoch {checkpoint.get('epoch', '?')}")
     val_median = checkpoint.get('val_median_km')
@@ -98,7 +120,7 @@ def main():
     parser = argparse.ArgumentParser(description='GeoCLIP inference')
     parser.add_argument('images', nargs='+', help='Image file(s) or directory')
     parser.add_argument('--checkpoint', '-c',
-                        default=os.path.join(config.CHECKPOINT_DIR, 'best_model.pt'),
+                        default=resolve_default_checkpoint(),
                         help='Path to model checkpoint')
     parser.add_argument('--device', '-d', default=config.DEVICE,
                         help='Device (cuda/mps/cpu)')

@@ -209,7 +209,7 @@ def main():
     parser.add_argument(
         "-c",
         "--checkpoint",
-        default=os.path.join(config.CHECKPOINT_DIR, "best_model.pt"),
+        default=infer_utils.resolve_default_checkpoint(),
         help="Path to GeoCLIP checkpoint (.pt)",
     )
     parser.add_argument("-d", "--device", default=config.DEVICE, help="Device (cuda/mps/cpu)")
